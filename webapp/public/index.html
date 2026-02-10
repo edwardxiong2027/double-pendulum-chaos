@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Double Pendulum Chaos - Interactive Simulation</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #eee;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        header { text-align: center; padding: 40px 20px; }
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #e94560, #f39c12);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        .subtitle { color: #aaa; font-size: 1.1rem; }
+        .author { margin-top: 15px; color: #888; }
+        .main-content { display: grid; grid-template-columns: 1fr 350px; gap: 25px; }
+        .simulation-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        #canvas {
+            width: 100%;
+            background: #0a0a1a;
+            border-radius: 10px;
+            cursor: crosshair;
+        }
+        .control-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .control-panel h3 { color: #e94560; margin-bottom: 15px; }
+        .control-group { margin-bottom: 20px; }
+        .control-group label { display: block; margin-bottom: 8px; color: #aaa; font-size: 0.9rem; }
+        .control-group input[type="range"] { width: 100%; }
+        .value-display { float: right; color: #e94560; font-weight: bold; }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: #e94560; color: white; }
+        .btn-primary:hover { background: #d63050; }
+        .btn-secondary { background: rgba(255,255,255,0.1); color: #eee; }
+        .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+        .stats-box {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .stat-label { color: #888; }
+        .stat-value { color: #e94560; font-family: monospace; }
+        .info-section {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        .info-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .info-card h3 { color: #f39c12; margin-bottom: 15px; }
+        .info-card p { color: #aaa; line-height: 1.6; margin-bottom: 10px; }
+        .formula {
+            background: rgba(0,0,0,0.4);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            color: #e94560;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        .color-picker { display: flex; gap: 10px; margin-top: 10px; }
+        .color-swatch {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .color-swatch:hover, .color-swatch.active { border-color: white; transform: scale(1.1); }
+        footer { text-align: center; padding: 30px; color: #666; margin-top: 40px; }
+        @media (max-width: 900px) {
+            .main-content { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Double Pendulum Chaos</h1>
+            <p class="subtitle">Exploring Chaotic Dynamics and Sensitivity to Initial Conditions</p>
+            <p class="author">Edward Xiong | Diamond Bar High School | Physics Research</p>
+        </header>
+
+        <div class="main-content">
+            <div class="simulation-panel">
+                <canvas id="canvas" width="800" height="600"></canvas>
+            </div>
+            <div class="control-panel">
+                <h3>Simulation Controls</h3>
+
+                <div class="control-group">
+                    <label>Pendulum 1 Length <span class="value-display" id="l1-val">150</span></label>
+                    <input type="range" id="l1" min="50" max="200" value="150">
+                </div>
+                <div class="control-group">
+                    <label>Pendulum 2 Length <span class="value-display" id="l2-val">150</span></label>
+                    <input type="range" id="l2" min="50" max="200" value="150">
+                </div>
+                <div class="control-group">
+                    <label>Mass 1 <span class="value-display" id="m1-val">15</span></label>
+                    <input type="range" id="m1" min="5" max="30" value="15">
+                </div>
+                <div class="control-group">
+                    <label>Mass 2 <span class="value-display" id="m2-val">15</span></label>
+                    <input type="range" id="m2" min="5" max="30" value="15">
+                </div>
+                <div class="control-group">
+                    <label>Gravity <span class="value-display" id="g-val">1.0</span></label>
+                    <input type="range" id="g" min="0.1" max="2" step="0.1" value="1">
+                </div>
+                <div class="control-group">
+                    <label>Trail Color</label>
+                    <div class="color-picker">
+                        <div class="color-swatch active" style="background: #e94560" data-color="#e94560"></div>
+                        <div class="color-swatch" style="background: #f39c12" data-color="#f39c12"></div>
+                        <div class="color-swatch" style="background: #3498db" data-color="#3498db"></div>
+                        <div class="color-swatch" style="background: #2ecc71" data-color="#2ecc71"></div>
+                        <div class="color-swatch" style="background: #9b59b6" data-color="#9b59b6"></div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" id="reset">Reset Simulation</button>
+                <button class="btn btn-secondary" id="clearTrail">Clear Trail</button>
+                <button class="btn btn-secondary" id="toggleTrail">Toggle Trail</button>
+
+                <div class="stats-box">
+                    <h4 style="color: #f39c12; margin-bottom: 10px;">Live Statistics</h4>
+                    <div class="stat-row">
+                        <span class="stat-label">Angle 1:</span>
+                        <span class="stat-value" id="angle1">0.00</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Angle 2:</span>
+                        <span class="stat-value" id="angle2">0.00</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Angular Vel 1:</span>
+                        <span class="stat-value" id="vel1">0.00</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Angular Vel 2:</span>
+                        <span class="stat-value" id="vel2">0.00</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Total Energy:</span>
+                        <span class="stat-value" id="energy">0.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <div class="info-card">
+                <h3>What is Chaos?</h3>
+                <p>The double pendulum is a classic example of a <strong>chaotic system</strong>. Despite being governed by deterministic equations, tiny differences in initial conditions lead to vastly different trajectories over time.</p>
+                <p>This phenomenon is known as <strong>sensitive dependence on initial conditions</strong>, popularly called the "butterfly effect."</p>
+            </div>
+            <div class="info-card">
+                <h3>Equations of Motion</h3>
+                <p>The system is governed by Lagrangian mechanics:</p>
+                <div class="formula">
+                    L = T - V = (1/2)(m1+m2)L1^2*theta1'^2 + (1/2)m2*L2^2*theta2'^2 + m2*L1*L2*theta1'*theta2'*cos(theta1-theta2) - (m1+m2)*g*L1*cos(theta1) - m2*g*L2*cos(theta2)
+                </div>
+                <p>The equations are solved numerically using the 4th-order Runge-Kutta method.</p>
+            </div>
+            <div class="info-card">
+                <h3>Key Findings</h3>
+                <p><strong>Lyapunov Exponent:</strong> Positive values indicate chaos. The double pendulum has a positive largest Lyapunov exponent, confirming chaotic behavior.</p>
+                <p><strong>Energy Conservation:</strong> Total mechanical energy remains constant (in the absence of friction), serving as a validation of numerical accuracy.</p>
+            </div>
+            <div class="info-card">
+                <h3>Try This</h3>
+                <p>1. Start two simulations with nearly identical initial conditions and watch them diverge.</p>
+                <p>2. Observe how the trail pattern never exactly repeats - a hallmark of chaos.</p>
+                <p>3. Try extreme mass ratios to see qualitatively different dynamics.</p>
+            </div>
+        </div>
+
+        <footer>
+            <p>Double Pendulum Chaos Simulation | Edward Xiong | 2026</p>
+        </footer>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Parameters
+        let l1 = 150, l2 = 150;
+        let m1 = 15, m2 = 15;
+        let g = 1;
+        let theta1 = Math.PI / 2;
+        let theta2 = Math.PI / 2;
+        let omega1 = 0, omega2 = 0;
+        let trailColor = '#e94560';
+        let showTrail = true;
+        let trail = [];
+
+        const originX = canvas.width / 2;
+        const originY = 200;
+
+        // Sliders
+        const sliders = {
+            l1: document.getElementById('l1'),
+            l2: document.getElementById('l2'),
+            m1: document.getElementById('m1'),
+            m2: document.getElementById('m2'),
+            g: document.getElementById('g')
+        };
+
+        Object.keys(sliders).forEach(key => {
+            sliders[key].addEventListener('input', (e) => {
+                document.getElementById(`${key}-val`).textContent = e.target.value;
+                window[key] = parseFloat(e.target.value);
+            });
+        });
+
+        // Color picker
+        document.querySelectorAll('.color-swatch').forEach(swatch => {
+            swatch.addEventListener('click', () => {
+                document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+                swatch.classList.add('active');
+                trailColor = swatch.dataset.color;
+            });
+        });
+
+        // Buttons
+        document.getElementById('reset').addEventListener('click', () => {
+            theta1 = Math.PI / 2;
+            theta2 = Math.PI / 2;
+            omega1 = 0;
+            omega2 = 0;
+            trail = [];
+        });
+
+        document.getElementById('clearTrail').addEventListener('click', () => trail = []);
+        document.getElementById('toggleTrail').addEventListener('click', () => showTrail = !showTrail);
+
+        // Physics
+        function derivatives(state) {
+            const [t1, t2, w1, w2] = state;
+            const dt = t1 - t2;
+
+            const den1 = (m1 + m2) * l1 - m2 * l1 * Math.cos(dt) * Math.cos(dt);
+            const den2 = (l2 / l1) * den1;
+
+            const a1 = (m2 * l1 * w1 * w1 * Math.sin(dt) * Math.cos(dt) +
+                       m2 * g * Math.sin(t2) * Math.cos(dt) +
+                       m2 * l2 * w2 * w2 * Math.sin(dt) -
+                       (m1 + m2) * g * Math.sin(t1)) / den1;
+
+            const a2 = (-m2 * l2 * w2 * w2 * Math.sin(dt) * Math.cos(dt) +
+                       (m1 + m2) * g * Math.sin(t1) * Math.cos(dt) -
+                       (m1 + m2) * l1 * w1 * w1 * Math.sin(dt) -
+                       (m1 + m2) * g * Math.sin(t2)) / den2;
+
+            return [w1, w2, a1, a2];
+        }
+
+        function rk4Step(state, dt) {
+            const k1 = derivatives(state);
+            const k2 = derivatives(state.map((s, i) => s + k1[i] * dt / 2));
+            const k3 = derivatives(state.map((s, i) => s + k2[i] * dt / 2));
+            const k4 = derivatives(state.map((s, i) => s + k3[i] * dt));
+
+            return state.map((s, i) => s + (k1[i] + 2*k2[i] + 2*k3[i] + k4[i]) * dt / 6);
+        }
+
+        function calculateEnergy() {
+            const y1 = -l1 * Math.cos(theta1);
+            const y2 = y1 - l2 * Math.cos(theta2);
+            const v1x = l1 * omega1 * Math.cos(theta1);
+            const v1y = l1 * omega1 * Math.sin(theta1);
+            const v2x = v1x + l2 * omega2 * Math.cos(theta2);
+            const v2y = v1y + l2 * omega2 * Math.sin(theta2);
+
+            const KE = 0.5 * m1 * (v1x*v1x + v1y*v1y) + 0.5 * m2 * (v2x*v2x + v2y*v2y);
+            const PE = m1 * g * y1 + m2 * g * y2;
+            return (KE + PE) * 0.001;
+        }
+
+        function update() {
+            for (let i = 0; i < 3; i++) {
+                const state = rk4Step([theta1, theta2, omega1, omega2], 0.3);
+                theta1 = state[0];
+                theta2 = state[1];
+                omega1 = state[2];
+                omega2 = state[3];
+            }
+
+            const x2 = originX + l1 * Math.sin(theta1) + l2 * Math.sin(theta2);
+            const y2 = originY + l1 * Math.cos(theta1) + l2 * Math.cos(theta2);
+
+            if (showTrail) {
+                trail.push({ x: x2, y: y2, color: trailColor });
+                if (trail.length > 1000) trail.shift();
+            }
+
+            // Update stats
+            document.getElementById('angle1').textContent = (theta1 * 180 / Math.PI % 360).toFixed(2) + '°';
+            document.getElementById('angle2').textContent = (theta2 * 180 / Math.PI % 360).toFixed(2) + '°';
+            document.getElementById('vel1').textContent = omega1.toFixed(3);
+            document.getElementById('vel2').textContent = omega2.toFixed(3);
+            document.getElementById('energy').textContent = calculateEnergy().toFixed(2);
+        }
+
+        function draw() {
+            ctx.fillStyle = '#0a0a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw trail
+            if (showTrail && trail.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(trail[0].x, trail[0].y);
+                for (let i = 1; i < trail.length; i++) {
+                    ctx.strokeStyle = trail[i].color;
+                    ctx.globalAlpha = i / trail.length;
+                    ctx.lineTo(trail[i].x, trail[i].y);
+                }
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+
+            // Calculate positions
+            const x1 = originX + l1 * Math.sin(theta1);
+            const y1 = originY + l1 * Math.cos(theta1);
+            const x2 = x1 + l2 * Math.sin(theta2);
+            const y2 = y1 + l2 * Math.cos(theta2);
+
+            // Draw rods
+            ctx.strokeStyle = '#444';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(originX, originY);
+            ctx.lineTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // Draw pivot
+            ctx.fillStyle = '#666';
+            ctx.beginPath();
+            ctx.arc(originX, originY, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw masses
+            ctx.fillStyle = '#e94560';
+            ctx.beginPath();
+            ctx.arc(x1, y1, m1, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f39c12';
+            ctx.beginPath();
+            ctx.arc(x2, y2, m2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function animate() {
+            update();
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
